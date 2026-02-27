@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-// ignore: deprecated_member_use
-import 'dart:html' as html;
+import 'package:web/web.dart' as html;
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 // ignore: depend_on_referenced_packages
@@ -304,8 +303,8 @@ class JitsiMeetPlugin extends JitsiMeetPlatform {
   Widget buildView(List<String> extraJS) {
     ui_web.platformViewRegistry.registerViewFactory('jitsi-meet-view',
         (int viewId) {
-      final div = html.DivElement()
-        ..id = "jitsi-meet-section"
+      final div = html.HTMLDivElement()
+        ..id = 'jitsi-meet-section'
         ..style.width = '100%'
         ..style.height = '100%';
       return div;
@@ -324,15 +323,38 @@ class JitsiMeetPlugin extends JitsiMeetPlatform {
   // setup extra JS Scripts
   void _setupExtraScripts(List<String> extraJS) {
     for (var element in extraJS) {
-      RegExp regExp = RegExp(r"<script[^>]*>(.*?)<\/script[^>]*>");
+      RegExp regExp = RegExp(r"<script[^>]*>(.*?)<\/script[^>]*>", dotAll: true);
       if (regExp.hasMatch(element)) {
-        final html.NodeValidatorBuilder validator =
-            html.NodeValidatorBuilder.common()
-              ..allowElement('script',
-                  attributes: ['type', 'crossorigin', 'integrity', 'src']);
         debugPrint("ADD script $element");
-        html.Element script = html.Element.html(element, validator: validator);
-        html.querySelector('head')?.children.add(script);
+
+        final srcMatch = RegExp(r'src="([^"]+)"').firstMatch(element);
+        final integrityMatch =
+            RegExp(r'integrity="([^"]+)"').firstMatch(element);
+        final crossoriginMatch =
+            RegExp(r'crossorigin="([^"]+)"').firstMatch(element);
+        final typeMatch = RegExp(r'type="([^"]+)"').firstMatch(element);
+
+        final script = html.HTMLScriptElement();
+        if (srcMatch != null) {
+          script.src = srcMatch.group(1)!;
+        }
+        if (integrityMatch != null) {
+          script.integrity = integrityMatch.group(1)!;
+        }
+        if (crossoriginMatch != null) {
+          script.crossOrigin = crossoriginMatch.group(1);
+        }
+        if (typeMatch != null) {
+          script.type = typeMatch.group(1)!;
+        }
+
+        final contentMatch = regExp.firstMatch(element);
+        final inlineCode = contentMatch?.group(1)?.trim();
+        if (inlineCode != null && inlineCode.isNotEmpty) {
+          script.text = inlineCode;
+        }
+
+        html.document.head?.append(script);
       } else {
         debugPrint("$element is not a valid script");
       }
@@ -341,9 +363,9 @@ class JitsiMeetPlugin extends JitsiMeetPlatform {
 
   // Setup the `JitsiMeetExternalAPI` JS script
   void _setupScripts() {
-    final html.ScriptElement script = html.ScriptElement()
+    final html.HTMLScriptElement script = html.HTMLScriptElement()
       ..text = _clientJs();
-    html.querySelector('head')?.children.add(script);
+    html.document.head?.append(script);
   }
 
   // Script to allow Jitsi interaction
